@@ -92,13 +92,15 @@ export function AiShoppingModal({
 
           if (res.ok) {
             const data = await res.json();
+            const matched: BasketRecommendation[] = [];
             if (data.basket && Array.isArray(data.basket.items) && data.basket.items.length > 0) {
-              const matched: BasketRecommendation[] = [];
               for (const item of data.basket.items) {
+                const itemId = item.product?._id || item.productId;
+                const itemName = item.product?.name || item.name;
                 const found = availableProducts.find(
                   (p) =>
-                    p._id === item.productId ||
-                    p.name.toLowerCase().includes(item.name?.toLowerCase())
+                    (itemId && p._id === itemId) ||
+                    (itemName && p.name.toLowerCase().includes(itemName.toLowerCase()))
                 );
                 if (found) {
                   matched.push({
@@ -108,10 +110,25 @@ export function AiShoppingModal({
                   });
                 }
               }
-              if (matched.length > 0) {
-                setRecommendations(matched);
-                successFromBackend = true;
+            } else if (Array.isArray(data.products) && data.products.length > 0) {
+              for (const prod of data.products) {
+                const found = availableProducts.find(
+                  (p) =>
+                    (prod._id && p._id === prod._id) ||
+                    (prod.name && p.name.toLowerCase().includes(prod.name.toLowerCase()))
+                );
+                if (found) {
+                  matched.push({
+                    product: found,
+                    quantity: 1,
+                    reason: "AI recommended from store catalog",
+                  });
+                }
               }
+            }
+            if (matched.length > 0) {
+              setRecommendations(matched);
+              successFromBackend = true;
             }
           }
         } catch {

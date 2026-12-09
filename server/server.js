@@ -88,14 +88,22 @@ app.use(
   })
 );
 
-// Authentication rate limiting on login and registration endpoints
-const authLimiter = authRateLimiter({ max: 30, windowMs: 15 * 60 * 1000 });
+// Authentication & checkout sliding-window rate limiting
+const authLimiter = authRateLimiter({ max: 30, windowMs: 15 * 60 * 1000, keyPrefix: "auth" });
 app.use("/api/customer/login", authLimiter);
 app.use("/api/customer/register", authLimiter);
 app.use("/api/store/login", authLimiter);
 app.use("/api/store/register", authLimiter);
 app.use("/api/store-owner/login", authLimiter);
 app.use("/api/store-owner/register", authLimiter);
+
+const checkoutLimiter = authRateLimiter({
+  max: 60,
+  windowMs: 15 * 60 * 1000,
+  keyPrefix: "checkout",
+  message: "Too many checkout requests. Please try again shortly.",
+});
+app.use("/api/customer/orders", checkoutLimiter);
 
 // Serve public files
 app.use(express.static(path.join(__dirname, "../public")));

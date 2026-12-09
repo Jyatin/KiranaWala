@@ -74,13 +74,22 @@ class RazorpayPaymentProvider {
     );
   }
 
-  verifyWebhookSignature(body, signature, webhookSecret) {
-    if (!signature || !webhookSecret) return false;
+  verifyWebhookSignature(rawBody, signature, webhookSecret) {
+    if (!rawBody || !signature || !webhookSecret) return false;
+    if (typeof signature !== "string" || !/^[a-f0-9]{64}$/i.test(signature.trim())) {
+      return false;
+    }
+    const payload = Buffer.isBuffer(rawBody) ? rawBody : JSON.stringify(rawBody);
     const expectedSignature = crypto
       .createHmac("sha256", webhookSecret)
-      .update(JSON.stringify(body))
+      .update(payload)
       .digest("hex");
-    return expectedSignature === signature;
+
+    const expectedBuf = Buffer.from(expectedSignature, "utf8");
+    const signatureBuf = Buffer.from(signature.trim(), "utf8");
+    if (expectedBuf.length !== signatureBuf.length) return false;
+
+    return crypto.timingSafeEqual(expectedBuf, signatureBuf);
   }
 
   async processRefund({ razorpayPaymentId, amountInPaise, notes }) {

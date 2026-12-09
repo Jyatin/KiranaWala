@@ -1,8 +1,8 @@
 /**
- * KiranaWala — Lightweight Authentication Rate Limiter
+ * KiranaWala — Sliding-Window IP Rate Limiter
  *
- * Protects login and registration routes against brute-force credential stuffing.
- * Bypasses during test suites to ensure predictable and fast execution.
+ * Protects authentication and checkout routes against brute-force and bot abuse.
+ * Uses a sliding-window timestamp log per client IP and bypasses during test suites.
  */
 
 const rateLimitMap = new Map();
@@ -11,13 +11,16 @@ const rateLimitMap = new Map();
 const CLEANUP_INTERVAL = 10 * 60 * 1000;
 let cleanupTimer = null;
 
-function ensureCleanup() {
+function ensureCleanup(defaultWindowMs) {
   if (!cleanupTimer) {
     cleanupTimer = setInterval(() => {
       const now = Date.now();
-      for (const [key, record] of rateLimitMap.entries()) {
-        if (now > record.resetTime) {
+      for (const [key, entry] of rateLimitMap.entries()) {
+        const active = entry.timestamps.filter((ts) => now - ts < entry.windowMs);
+        if (active.length === 0) {
           rateLimitMap.delete(key);
+        } else {
+          entry.timestamps = active;
         }
       }
     }, CLEANUP_INTERVAL);
@@ -27,9 +30,12 @@ function ensureCleanup() {
 
 function authRateLimiter(options = {}) {
   const windowMs = options.windowMs || 15 * 60 * 1000; // 15 minutes
-  const maxAttempts = options.max || 30; // 30 attempts per 15 min window
+  const maxAttempts = options.max || 30; // 30 attempts per 15 min sliding window
+  const keyPrefix = options.keyPrefix || "auth";
+  const limitMessage =
+    options.message || "Too many login attempts. Please try again after 15 minutes.";
 
-  ensureCleanup();
+  ensureCleanup(windowMs);
 
   return (req, res, next) => {
     if (process.env.NODE_ENV === "test") {
@@ -41,27 +47,26 @@ function authRateLimiter(options = {}) {
       req.socket.remoteAddress ||
       "unknown-ip";
 
-    const key = `auth:${clientIp}`;
+    const key = `${keyPrefix}:${clientIp}`;
     const now = Date.now();
-    const record = rateLimitMap.get(key) || { count: 0, resetTime: now + windowMs };
+    const windowStart = now - windowMs;
 
-    if (now > record.resetTime) {
-      record.count = 0;
-      record.resetTime = now + windowMs;
-    }
+    const entry = rateLimitMap.get(key) || { timestamps: [], windowMs };
+    entry.timestamps = entry.timestamps.filter((ts) => ts > windowStart);
+    entry.timestamps.push(now);
+    entry.windowMs = windowMs;
+    rateLimitMap.set(key, entry);
 
-    record.count += 1;
-    rateLimitMap.set(key, record);
-
+    const oldestTs = entry.timestamps[0] || now;
     res.setHeader("X-RateLimit-Limit", maxAttempts);
-    res.setHeader("X-RateLimit-Remaining", Math.max(0, maxAttempts - record.count));
-    res.setHeader("X-RateLimit-Reset", Math.ceil(record.resetTime / 1000));
+    res.setHeader("X-RateLimit-Remaining", Math.max(0, maxAttempts - entry.timestamps.length));
+    res.setHeader("X-RateLimit-Reset", Math.ceil((oldestTs + windowMs) / 1000));
 
-    if (record.count > maxAttempts) {
-      console.warn(`[SECURITY] Rate limit exceeded for IP: ${clientIp}`);
+    if (entry.timestamps.length > maxAttempts) {
+      console.warn(`[SECURITY] Rate limit exceeded (${keyPrefix}) for IP: ${clientIp}`);
       return res.status(429).json({
         success: false,
-        message: "Too many login attempts. Please try again after 15 minutes.",
+        message: limitMessage,
       });
     }
 

@@ -9,9 +9,9 @@
 | Gate / Metric | Status | Result & Notes |
 |:---|:---:|:---|
 | **Overall Gate Status** | **PASSED** | Deployment ready. All 7 audit stages implemented and verified against code. |
-| **Backend Test Suite** | **PASS** | `npm test -- --runInBand` — **37/37 suites, 316+ tests passing (100%)** |
+| **Backend Test Suite** | **PASS** | `npm test -- --runInBand` — **36/36 suites, 301/301 tests passing (100%)** |
 | **Security Regression Suite** | **PASS** | `npx jest security.audit.stage1to6.test.js` — **15/15 security assertions passing (100%)** |
-| **Frontend Production Build** | **PASS** | `next build` (Next.js 16 App Router) — **17/17 static & dynamic routes compiled cleanly** |
+| **Frontend Production Build** | **PASS** | `next build --webpack` (Next.js 16 App Router) — **25/25 static & dynamic routes compiled cleanly** |
 | **TypeScript Verification** | **PASS** | `npm run type-check` (`tsc --noEmit`) — **0 errors** |
 | **Backend ESLint Verification** | **PASS** | `npm run lint` (`eslint . --quiet`) — **0 errors** |
 | **Secrets & Credential Audit** | **PASS** | Zero committed credentials. Safe `.env.example` templates in root and `server/`. |

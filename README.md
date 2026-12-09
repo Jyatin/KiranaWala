@@ -190,7 +190,7 @@ KiranaWala/
 │   ├── utils/
 │   │   ├── orderStateMachine.js   # Order & payment status transition validators
 │   │   └── sanitize.js            # ReDoS-safe regex escaping utility
-│   ├── Dockerfile                 # Multi-stage Node.js 20 production container
+│   ├── Dockerfile                 # Multi-stage non-root Node.js 20 production container
 │   ├── package.json               # Backend dependencies (Express 5, Mongoose 8)
 │   └── server.js                  # Express application entry point & raw body mounts
 ├── src/                           # Next.js 16 App Router frontend application
@@ -471,6 +471,17 @@ KiranaWala maintains an automated test harness with **100% test pass rates**:
 | **Backend Code Linter** | `npm run lint` | ESLint static analysis across server modules (`eslint . --quiet`) | **PASS (0 errors)** |
 | **Lockfile Synchronization Check** | `npm ci` | Strict synchronization between `package.json` and `package-lock.json` | **PASS (0 errors)** |
 
+### Load-Test & Concurrency Benchmarks
+Measured locally against MongoDB (`node server/scripts/loadTestBenchmark.js`, 300 requests per endpoint at concurrency 30, **0.00% error rate**) and Jest concurrency suite (`inventory.concurrency.benchmark.test.js`):
+
+| Benchmark | Throughput / Outcome | p50 Latency | p95 Latency | p99 Latency |
+|---|---|---:|---:|---:|
+| `GET /api/customer/products/search?q=Dal` | **1,052.6 RPS** (0% err) | 24.76 ms | 54.20 ms | 60.87 ms |
+| `POST /api/payments/verify` | **751.9 RPS** (0% err) | 30.43 ms | 116.98 ms | 118.57 ms |
+| `GET /api/customer/products/compare?name=Dal` | **302.7 RPS** (0% err) | 84.84 ms | 176.10 ms | 206.16 ms |
+| `GET /api/customer/stores/:storeId/products` | **170.2 RPS** (0% err) | 155.06 ms | 243.11 ms | 269.24 ms |
+| **100 Concurrent Checkouts (`stock = 1`)** | **1 success, 99 rejected (0 oversells)** | — | — | — |
+
 ### GitHub Actions CI Pipelines
 - **Node.js CI Workflow** ([.github/workflows/node.js.yml](.github/workflows/node.js.yml)): Automatically triggers on pushes and PRs to `main`. Spins up an Ubuntu runner with MongoDB 6, installs dependencies, runs all 36 test suites, performs TypeScript validation, and builds the Next.js production bundle.
 - **Lint Workflow** ([.github/workflows/lint.yml](.github/workflows/lint.yml)): Verifies clean JavaScript and TypeScript syntax formatting across the codebase.
@@ -566,7 +577,7 @@ docker compose up -d --build
 docker compose ps
 
 # Follow application logs
-docker compose logs -f backend
+docker compose logs -f server
 ```
 
 ---
