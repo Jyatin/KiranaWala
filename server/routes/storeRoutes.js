@@ -155,7 +155,7 @@ router.post(
   requireStoreOwner,
   async (req, res) => {
     try {
-      const { name, price, description, image, storeId } = req.body;
+      const { name, price, description, image, storeId, category, unit, stock } = req.body;
 
       // Validate required fields
       if (!name || !price || !description || !image || !storeId) {
@@ -178,6 +178,11 @@ router.post(
           .json({ message: "Access denied: You do not own this store" });
       }
 
+      const parsedStock =
+        stock !== undefined && stock !== null && !isNaN(Number(stock)) && Number(stock) >= 0
+          ? parseInt(stock, 10)
+          : 20;
+
       // Create and save the product
       const product = new Product({
         name,
@@ -185,6 +190,10 @@ router.post(
         description,
         image,
         store: storeId,
+        ...(category ? { category } : {}),
+        ...(unit ? { unit } : {}),
+        stock: parsedStock,
+        availableStock: parsedStock,
       });
 
       const savedProduct = await product.save();

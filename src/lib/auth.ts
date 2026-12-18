@@ -15,6 +15,22 @@ export function isMerchant(role: string | null | undefined): boolean {
   return role === "store-owner" || role === "merchant";
 }
 
+export function isDeliveryPartner(role: string | null | undefined): boolean {
+  return role === "delivery-partner";
+}
+
+export function isAdmin(role: string | null | undefined): boolean {
+  return role === "admin";
+}
+
+export function getDashboardPathForRole(role: string | null | undefined): string {
+  if (isCustomer(role)) return "/shop";
+  if (isMerchant(role)) return "/merchant/dashboard";
+  if (isDeliveryPartner(role)) return "/delivery/dashboard";
+  if (isAdmin(role)) return "/admin/dashboard";
+  return "/customer/login";
+}
+
 export interface StoredAuth {
   token: string | null;
   role: string | null;

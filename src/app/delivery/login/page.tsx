@@ -1,15 +1,24 @@
-"use strict";
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, Truck, Lock, Mail, ArrowRight, ShieldCheck } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Truck, Lock, Mail, ArrowRight } from "lucide-react";
+import { getStoredAuth, setStoredAuth, getDashboardPathForRole } from "@/lib/auth";
 
 export default function DeliveryPartnerLoginPage() {
-  const [email, setEmail] = useState("runner_rahul@kiranawala.demo");
-  const [password, setPassword] = useState("Password123!");
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const { token, role } = getStoredAuth();
+    if (token && role) {
+      router.replace(getDashboardPathForRole(role));
+    }
+  }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -17,7 +26,7 @@ export default function DeliveryPartnerLoginPage() {
     setError(null);
 
     try {
-      const res = await fetch("/api/customer/login", {
+      const res = await fetch("/api/delivery/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
@@ -25,14 +34,20 @@ export default function DeliveryPartnerLoginPage() {
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.message || "Login failed");
+        throw new Error(data.message || "Invalid email or password");
       }
 
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("userRole", "delivery-partner");
-      window.location.href = "/delivery/dashboard";
-    } catch (err: any) {
-      setError(err.message || "Invalid credentials");
+      if (data.token) {
+        setStoredAuth({
+          token: data.token,
+          role: data.role || "delivery-partner",
+          username: data.user?.username || email.split("@")[0],
+          email: data.user?.email || email,
+        });
+        window.location.href = "/delivery/dashboard";
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Invalid credentials");
     } finally {
       setLoading(false);
     }
@@ -41,7 +56,6 @@ export default function DeliveryPartnerLoginPage() {
   return (
     <main className="min-h-screen bg-[#FAF8F5] pt-12 pb-24 text-[#0B051D] flex flex-col justify-center">
       <div className="kw-container max-w-md w-full mx-auto space-y-6">
-        
         <Link
           href="/"
           className="inline-flex items-center gap-2 text-xs font-bold text-[#504F5F] hover:text-[#0B051D] transition-colors"
@@ -71,25 +85,31 @@ export default function DeliveryPartnerLoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#0B051D]">Partner Email</label>
+              <label htmlFor="delivery-email" className="text-xs font-bold text-[#0B051D]">
+                Partner Email
+              </label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-[#8C8794]" />
                 <input
+                  id="delivery-email"
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full rounded-2xl border border-[#E8E2D9] pl-10 pr-4 py-3 text-xs text-[#0B051D] focus:border-[#0B051D] focus:outline-hidden"
-                  placeholder="runner@kiranawala.demo"
+                  placeholder="partner@example.com"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#0B051D]">Password</label>
+              <label htmlFor="delivery-password" className="text-xs font-bold text-[#0B051D]">
+                Password
+              </label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-[#8C8794]" />
                 <input
+                  id="delivery-password"
                   type="password"
                   required
                   value={password}
@@ -110,14 +130,10 @@ export default function DeliveryPartnerLoginPage() {
             </button>
           </form>
 
-          {/* Quick Demo Credentials Help */}
-          <div className="rounded-2xl bg-[#FAF8F5] border border-[#E8E2D9] p-3 text-[11px] text-[#504F5F] space-y-1">
-            <div className="font-bold text-[#0B051D]">Demo Partner Accounts:</div>
-            <div>• <span className="font-mono text-[#0B051D]">runner_rahul@kiranawala.demo</span> / <span className="font-mono text-[#0B051D]">Password123!</span></div>
-            <div>• <span className="font-mono text-[#0B051D]">runner_vikram@kiranawala.demo</span> / <span className="font-mono text-[#0B051D]">Password123!</span></div>
-          </div>
+          <p className="text-[11px] text-center text-[#504F5F]">
+            Delivery partner accounts are provisioned through verified onboarding only.
+          </p>
         </div>
-
       </div>
     </main>
   );

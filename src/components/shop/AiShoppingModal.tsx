@@ -6,11 +6,20 @@ import {
   Sparkles,
   ShoppingBag,
   Plus,
+  Minus,
+  Trash2,
   Check,
   Loader2,
   ArrowRight,
   Store as StoreIcon,
 } from "lucide-react";
+
+const QUICK_PROMPTS = [
+  "Tea for 5 under ₹200",
+  "Breakfast for 4",
+  "Movie night snacks",
+  "Basic groceries",
+];
 import { Product, Store } from "./types";
 
 interface AiShoppingModalProps {
@@ -39,6 +48,9 @@ export function AiShoppingModal({
   const [prompt, setPrompt] = useState(initialPrompt);
   const [loading, setLoading] = useState(false);
   const [recommendations, setRecommendations] = useState<BasketRecommendation[]>([]);
+  const [basketStoreName, setBasketStoreName] = useState<string | null>(null);
+  const [basketDistanceKm, setBasketDistanceKm] = useState<number | null>(null);
+  const [aiMessage, setAiMessage] = useState<string | null>(null);
   const [basketAdded, setBasketAdded] = useState(false);
 
   useEffect(() => {
@@ -59,6 +71,9 @@ export function AiShoppingModal({
     } else {
       document.body.style.overflow = "unset";
       setRecommendations([]);
+      setBasketStoreName(null);
+      setBasketDistanceKm(null);
+      setAiMessage(null);
       setBasketAdded(false);
     }
 
@@ -74,6 +89,9 @@ export function AiShoppingModal({
     if (!queryText.trim()) return;
     setLoading(true);
     setBasketAdded(false);
+    setBasketStoreName(null);
+    setBasketDistanceKm(null);
+    setAiMessage(null);
 
     try {
       const token = localStorage.getItem("token");
@@ -128,6 +146,16 @@ export function AiShoppingModal({
             }
             if (matched.length > 0) {
               setRecommendations(matched);
+              setBasketStoreName(
+                data.basket?.storeName ||
+                  (typeof matched[0].product.store === "object" ? matched[0].product.store?.name : null) ||
+                  currentStore?.name ||
+                  null
+              );
+              setBasketDistanceKm(
+                typeof data.basket?.distanceKm === "number" ? data.basket.distanceKm : null
+              );
+              if (data.message) setAiMessage(data.message);
               successFromBackend = true;
             }
           }
@@ -178,6 +206,11 @@ export function AiShoppingModal({
         }
 
         setRecommendations(results);
+        setBasketStoreName(
+          (typeof results[0]?.product?.store === "object" ? results[0].product.store?.name : null) ||
+            currentStore?.name ||
+            null
+        );
       }
     } finally {
       setLoading(false);
@@ -188,6 +221,19 @@ export function AiShoppingModal({
     (acc, item) => acc + item.product.price * item.quantity,
     0
   );
+  const totalItemCount = recommendations.reduce((acc, item) => acc + item.quantity, 0);
+
+  const updateItemQuantity = (productId: string, delta: number) => {
+    setRecommendations((prev) =>
+      prev
+        .map((rec) =>
+          rec.product._id === productId
+            ? { ...rec, quantity: Math.max(0, rec.quantity + delta) }
+            : rec
+        )
+        .filter((rec) => rec.quantity > 0)
+    );
+  };
 
   const handleAddAll = () => {
     onAddMultipleToCart(recommendations);
@@ -273,14 +319,29 @@ export function AiShoppingModal({
                 <span className="text-[#059669]">Available for immediate delivery</span>
               </div>
 
+              {(basketStoreName || aiMessage) && (
+                <div className="rounded-2xl border border-[#E8E2D9] bg-[#FAF8F5] px-3.5 py-2.5 text-xs space-y-1">
+                  {basketStoreName && (
+                    <div className="flex items-center gap-1.5 font-bold text-[#0B051D]">
+                      <StoreIcon className="h-3.5 w-3.5 text-[#9B3856]" />
+                      <span>
+                        Store: {basketStoreName}
+                        {basketDistanceKm !== null ? ` (${basketDistanceKm} km away)` : ""}
+                      </span>
+                    </div>
+                  )}
+                  {aiMessage && <p className="text-[11px] text-[#504F5F]">{aiMessage}</p>}
+                </div>
+              )}
+
               <div className="space-y-2">
                 {recommendations.map((rec) => (
                   <div
                     key={rec.product._id}
-                    className="flex items-center justify-between p-3 rounded-2xl border border-[#E8E2D9] bg-[#FAF8F5] text-xs"
+                    className="flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-[#E8E2D9] bg-white hover:border-[#0B051D]/30 transition-colors text-xs shadow-2xs"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-10 w-10 shrink-0 rounded-lg bg-white border border-[#E8E2D9] p-1 flex items-center justify-center overflow-hidden">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="h-11 w-11 shrink-0 rounded-xl bg-[#FAF8F5] border border-[#E8E2D9] p-1 flex items-center justify-center overflow-hidden">
                         {rec.product.image ? (
                           <img
                             src={rec.product.image}
@@ -295,22 +356,67 @@ export function AiShoppingModal({
                         <span className="font-bold text-[#0B051D] block truncate">
                           {rec.product.name}
                         </span>
-                        <span className="text-[11px] text-[#64748B]">
-                          Qty: {rec.quantity} · {rec.reason}
+                        <span className="text-[11px] text-[#64748B] block truncate">
+                          ₹{rec.product.price} each · {rec.reason}
                         </span>
                       </div>
                     </div>
 
-                    <span className="font-bold text-sm text-[#0B051D] shrink-0">
-                      ₹{rec.product.price * rec.quantity}
-                    </span>
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <div className="inline-flex items-center rounded-full border border-[#E8E2D9] bg-[#FAF8F5] p-0.5">
+                        <button
+                          type="button"
+                          aria-label={`Decrease ${rec.product.name} quantity`}
+                          onClick={() => updateItemQuantity(rec.product._id, -1)}
+                          className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-white text-[#0B051D] cursor-pointer"
+                        >
+                          {rec.quantity === 1 ? (
+                            <Trash2 className="h-3 w-3 text-[#64748B]" />
+                          ) : (
+                            <Minus className="h-3 w-3" />
+                          )}
+                        </button>
+                        <span className="w-6 text-center text-xs font-bold text-[#0B051D]">
+                          {rec.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Increase ${rec.product.name} quantity`}
+                          onClick={() => updateItemQuantity(rec.product._id, 1)}
+                          className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-white text-[#0B051D] cursor-pointer"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      </div>
+
+                      <span className="font-bold text-sm text-[#0B051D] w-14 text-right">
+                        ₹{rec.product.price * rec.quantity}
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>
             </div>
           ) : (
-            <div className="py-8 text-center text-xs text-[#64748B] space-y-2">
-              <p>Type any recipe or occasion above, and our AI will build an optimal basket from your neighborhood store shelf.</p>
+            <div className="py-6 text-center text-xs text-[#64748B] space-y-4">
+              <p className="max-w-sm mx-auto leading-relaxed">
+                Describe a meal, guest count, or budget—KiranaWala AI matches live products from a single nearby store.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {QUICK_PROMPTS.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => {
+                      setPrompt(chip);
+                      generateRecommendations(chip);
+                    }}
+                    className="rounded-full border border-[#E8E2D9] bg-[#FAF8F5] px-3.5 py-1.5 text-[11px] font-semibold text-[#0B051D] hover:border-[#0B051D] hover:bg-white transition-colors cursor-pointer"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -342,7 +448,7 @@ export function AiShoppingModal({
                 </>
               ) : (
                 <>
-                  <span>Add All {recommendations.length} Items to Basket</span>
+                  <span>Add {totalItemCount} {totalItemCount === 1 ? "Item" : "Items"} to Basket</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </>
               )}

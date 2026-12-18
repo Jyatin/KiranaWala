@@ -29,7 +29,7 @@ class InventoryService {
         }
 
         // Atomic reservation: check availableStock >= qty
-        const updated = await Product.findOneAndUpdate(
+        let updated = await Product.findOneAndUpdate(
           {
             _id: pid,
             available: true,
@@ -43,6 +43,43 @@ class InventoryService {
           },
           { new: true }
         );
+
+        // Backfill legacy product documents missing availableStock, then retry atomically
+        if (!updated) {
+          const legacyDoc = await Product.findOne({
+            _id: pid,
+            availableStock: { $exists: false }
+          })
+            .select("stock")
+            .lean();
+
+          if (legacyDoc && typeof legacyDoc.stock === "number") {
+            await Product.updateOne(
+              { _id: pid, availableStock: { $exists: false } },
+              {
+                $set: {
+                  availableStock: legacyDoc.stock,
+                  reservedStock: 0,
+                  soldStock: 0
+                }
+              }
+            );
+            updated = await Product.findOneAndUpdate(
+              {
+                _id: pid,
+                available: true,
+                availableStock: { $gte: qty }
+              },
+              {
+                $inc: {
+                  availableStock: -qty,
+                  reservedStock: qty
+                }
+              },
+              { new: true }
+            );
+          }
+        }
 
         if (!updated) {
           const product = await Product.findById(pid);

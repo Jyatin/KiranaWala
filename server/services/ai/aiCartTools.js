@@ -41,9 +41,14 @@ async function validateAndApplyCartAction({ userId, productId, quantity = 1 } = 
     );
   }
 
-  if (product.availableStock < parsedQty || product.stock < parsedQty) {
+  const effectiveAvailable =
+    typeof product.availableStock === "number"
+      ? product.availableStock
+      : (product.stock ?? 0);
+
+  if (effectiveAvailable < parsedQty || product.stock < parsedQty) {
     throw new Error(
-      `validateAndApplyCartAction: Insufficient stock for "${product.name}". Requested: ${parsedQty}, Available: ${product.availableStock}`
+      `validateAndApplyCartAction: Insufficient stock for "${product.name}". Requested: ${parsedQty}, Available: ${effectiveAvailable}`
     );
   }
 
@@ -73,9 +78,9 @@ async function validateAndApplyCartAction({ userId, productId, quantity = 1 } = 
 
   if (existingItemIndex > -1) {
     const newTotalQty = cart.items[existingItemIndex].quantity + parsedQty;
-    if (product.availableStock < newTotalQty) {
+    if (effectiveAvailable < newTotalQty) {
       throw new Error(
-        `validateAndApplyCartAction: Cannot add ${parsedQty} more. Total in cart (${newTotalQty}) exceeds available stock (${product.availableStock})`
+        `validateAndApplyCartAction: Cannot add ${parsedQty} more. Total in cart (${newTotalQty}) exceeds available stock (${effectiveAvailable})`
       );
     }
     cart.items[existingItemIndex].quantity = newTotalQty;

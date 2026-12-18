@@ -121,8 +121,8 @@ export function CartDrawer({
     (acc, item) => acc + item.product.price * item.quantity,
     0
   );
-  const FREE_DELIVERY_THRESHOLD = 300;
-  const deliveryFee = subtotal >= FREE_DELIVERY_THRESHOLD || subtotal === 0 ? 0 : 25;
+  const FREE_DELIVERY_THRESHOLD = 499;
+  const deliveryFee = subtotal >= FREE_DELIVERY_THRESHOLD || subtotal === 0 ? 0 : 30;
   const amountForFreeDelivery = Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal);
   const freeDeliveryProgress = Math.min(
     100,
@@ -151,6 +151,12 @@ export function CartDrawer({
           code: couponCode.trim(),
           subtotal,
           deliveryFee,
+          storeId:
+            cartStore?._id ||
+            (typeof cartItems[0]?.product?.store === "string"
+              ? cartItems[0]?.product?.store
+              : cartItems[0]?.product?.store?._id) ||
+            undefined,
         }),
       });
       const data = await res.json();
@@ -280,6 +286,18 @@ export function CartDrawer({
 
       const paymentData = await paymentRes.json();
       if (!paymentRes.ok || !paymentData.success) {
+        // Release reserved inventory immediately if Razorpay order creation fails
+        await fetch("/api/payments/failure", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            orderId: createdOrderId,
+            reason: paymentData.message || "Failed to initialize payment order",
+          }),
+        }).catch(() => {});
         throw new Error(paymentData.message || "Failed to create payment order.");
       }
 

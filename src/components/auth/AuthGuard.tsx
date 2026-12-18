@@ -2,11 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { getStoredAuth, isCustomer, isMerchant } from "@/lib/auth";
+import {
+  getStoredAuth,
+  getDashboardPathForRole,
+  isAdmin,
+  isCustomer,
+  isDeliveryPartner,
+  isMerchant,
+} from "@/lib/auth";
 
 interface AuthGuardProps {
   children: React.ReactNode;
-  requiredRole: "customer" | "merchant";
+  requiredRole: "customer" | "merchant" | "delivery-partner" | "admin";
 }
 
 export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
@@ -20,41 +27,28 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
     // 1. Unauthenticated user
     if (!token || !role) {
       setIsAuthorized(false);
-      const target = requiredRole === "merchant" ? "/store-owner/login" : "/customer/login";
-      router.replace(target);
+      const loginTarget =
+        requiredRole === "merchant"
+          ? "/store-owner/login"
+          : requiredRole === "delivery-partner"
+          ? "/delivery/login"
+          : requiredRole === "admin"
+          ? "/admin/login"
+          : "/customer/login";
+      router.replace(loginTarget);
       return;
     }
 
-    // 2. Customer requirement: buyers only
-    if (requiredRole === "customer") {
-      if (isMerchant(role)) {
-        // Merchant entered buyer URL -> redirect to merchant dashboard, do NOT render buyer shopping data
-        setIsAuthorized(false);
-        router.replace("/merchant/dashboard");
-        return;
-      }
+    const roleMatches =
+      (requiredRole === "customer" && isCustomer(role)) ||
+      (requiredRole === "merchant" && isMerchant(role)) ||
+      (requiredRole === "delivery-partner" && isDeliveryPartner(role)) ||
+      (requiredRole === "admin" && isAdmin(role));
 
-      if (!isCustomer(role)) {
-        setIsAuthorized(false);
-        router.replace("/customer/login");
-        return;
-      }
-    }
-
-    // 3. Merchant requirement: store-owners only
-    if (requiredRole === "merchant") {
-      if (isCustomer(role)) {
-        // Buyer entered merchant URL -> redirect to /shop, do NOT render merchant data
-        setIsAuthorized(false);
-        router.replace("/shop");
-        return;
-      }
-
-      if (!isMerchant(role)) {
-        setIsAuthorized(false);
-        router.replace("/store-owner/login");
-        return;
-      }
+    if (!roleMatches) {
+      setIsAuthorized(false);
+      router.replace(getDashboardPathForRole(role));
+      return;
     }
 
     setIsAuthorized(true);

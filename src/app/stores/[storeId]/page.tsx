@@ -391,7 +391,6 @@ export default function StoreDetailPage({
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}
         onClearCart={() => setCartItems([])}
-        onCheckoutSuccess={() => setIsCartOpen(false)}
       />
 
       <Footer />

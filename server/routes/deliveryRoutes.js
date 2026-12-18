@@ -3,12 +3,66 @@
 const express = require("express");
 const router = express.Router();
 const mongoose = require("mongoose");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
 const Order = require("../models/order");
 const User = require("../models/user");
 const Store = require("../models/store");
 const Delivery = require("../models/delivery");
 const crypto = require("crypto");
+const { getJwtSecret, JWT_EXPIRES_IN } = require("../config/jwt");
 const { authenticateToken, requireRole } = require("../middleware/authMiddleware");
+
+// POST /api/delivery/login - Authenticate onboarded delivery partner (no public registration)
+router.post("/login", async (req, res) => {
+  try {
+    const { email, password } = req.body || {};
+
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !email.trim() ||
+      !password
+    ) {
+      return res.status(400).json({ message: "Email and password are required" });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await User.findOne({
+      email: normalizedEmail,
+      role: "delivery-partner",
+    });
+
+    if (!user || !user.isActive) {
+      return res.status(401).json({ message: "Invalid email or password" });
+    }
+
+    const validPassword = await bcrypt.compare(password, user.password);
+    if (!validPassword) {
+      return res.status(401).json({ message: "Invalid email or password" });
+    }
+
+    const secret = getJwtSecret();
+    const token = jwt.sign(
+      { userId: user._id, id: user._id, role: user.role, email: user.email },
+      secret,
+      { expiresIn: JWT_EXPIRES_IN }
+    );
+
+    res.json({
+      token,
+      role: user.role,
+      user: {
+        id: user._id,
+        username: user.username,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
 
 // Timing-safe OTP comparison handling length mismatches without throwing
 function verifyOtpTimingSafe(actualOtp, providedOtp) {

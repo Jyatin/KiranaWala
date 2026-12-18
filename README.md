@@ -310,12 +310,16 @@ Signatures are validated using Node.js's built-in `crypto.timingSafeEqual` after
 ### E. Authentication & Role-Based Access Control
 
 - **Password Hashing:** Passwords are salted and hashed using `bcryptjs` with a work factor of 10.
-- **JWT Protection:** Tokens are signed using HMAC-SHA256. [jwt.js](server/config/jwt.js) prevents the application from booting in production if `JWT_SECRET` is missing, shorter than 32 characters, or left as the development default.
-- **Role Permissions:**
-  - `customer`: Can place orders, manage personal cart, and track owned deliveries.
-  - `store-owner`: Can edit store catalog, toggle store open/closed, and manage incoming orders.
-  - `delivery-partner`: Can browse available deliveries, claim orders, and complete deliveries via OTP.
-  - `admin`: Admin role (API-level access control).
+- **JWT Protection:** Tokens are signed using HMAC-SHA256 (`{ userId, id, role, email }`, 24h expiry). [jwt.js](server/config/jwt.js) prevents the application from booting in production if `JWT_SECRET` is missing, shorter than 32 characters, or left as the development default.
+- **Database-Authoritative RBAC:** `requireRole()` in [authMiddleware.js](server/middleware/authMiddleware.js) re-fetches the user from MongoDB on every protected request, checks `isActive`, and verifies the stored `user.role`—preventing privilege escalation via forged JWT role claims or registration payload tampering.
+- **Role Permissions & Endpoints:**
+  - `customer`: Public registration (`POST /api/customer/register`) and login (`POST /api/customer/login`). Places orders, manages personal cart, uses AI shopping, and tracks owned deliveries.
+  - `store-owner`: Public registration (`POST /api/store/register`) and login (`POST /api/store/login`). Edits store catalog, toggles store open/closed, and manages store orders.
+  - `delivery-partner`: Login-only (`POST /api/delivery/login`, `/delivery/login`). Onboarded via internal provisioning/seeding—no public self-registration. Claims `ready` orders and completes deliveries via customer OTP.
+  - `admin`: Login-only (`POST /api/admin/login`, `/admin/login`). Platform-wide API and console oversight (`GET /api/admin/overview`). Public registration is strictly disabled.
+- **Provisioning Admin & Delivery Accounts Locally:**
+  - Seed local development personas (`admin@kiranawala.demo`, `runner_rahul@kiranawala.demo`, etc.) with `ALLOW_DEMO_SEEDING=true npm run seed` (blocked in `NODE_ENV=production`).
+  - For production, provision admin and delivery-partner accounts directly via secure database/CLI onboarding scripts with strong passwords—never expose public signup routes for privileged roles.
 
 ---
 

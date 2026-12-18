@@ -320,7 +320,13 @@ router.get("/products/search", async (req, res) => {
 
     if (inStockOnly === "true") {
       filter.available = true;
-      filter.availableStock = { $gt: 0 };
+      filter.$and = filter.$and || [];
+      filter.$and.push({
+        $or: [
+          { availableStock: { $gt: 0 } },
+          { availableStock: { $exists: false }, stock: { $gt: 0 } },
+        ],
+      });
     }
 
     if (effectiveQuery) {
@@ -386,21 +392,25 @@ router.get("/products/compare", async (req, res) => {
       .limit(30);
 
     // Group comparison by product name pattern
-    const comparisonTable = matchedProducts.map((p) => ({
-      productId: p._id,
-      name: p.name,
-      brand: p.brand || "Local Kirana",
-      category: p.category,
-      price: p.price,
-      availableStock: p.availableStock,
-      isAvailable: p.available && p.availableStock > 0,
-      store: {
-        _id: p.store ? p.store._id : null,
-        name: p.store ? p.store.name : "Local Partner",
-        rating: p.store ? p.store.rating || 4.7 : 4.7,
-        category: p.store ? p.store.category : "Kirana",
-      },
-    }));
+    const comparisonTable = matchedProducts.map((p) => {
+      const effectiveStock =
+        typeof p.availableStock === "number" ? p.availableStock : (p.stock || 0);
+      return {
+        productId: p._id,
+        name: p.name,
+        brand: p.brand || "Local Kirana",
+        category: p.category,
+        price: p.price,
+        availableStock: effectiveStock,
+        isAvailable: p.available !== false && effectiveStock > 0,
+        store: {
+          _id: p.store ? p.store._id : null,
+          name: p.store ? p.store.name : "Local Partner",
+          rating: p.store ? p.store.rating || 4.7 : 4.7,
+          category: p.store ? p.store.category : "Kirana",
+        },
+      };
+    });
 
     const minPrice = matchedProducts.length > 0 ? Math.min(...matchedProducts.map((p) => p.price)) : 0;
     const maxPrice = matchedProducts.length > 0 ? Math.max(...matchedProducts.map((p) => p.price)) : 0;
@@ -885,7 +895,10 @@ router.get("/cart/smart-optimization", authenticateToken, requireCustomer, async
         store: cart.store,
         _id: { $nin: cart.items.map((i) => i.product ? i.product._id : null).filter(Boolean) },
         available: true,
-        availableStock: { $gt: 0 },
+        $or: [
+          { availableStock: { $gt: 0 } },
+          { availableStock: { $exists: false }, stock: { $gt: 0 } },
+        ],
       })
         .limit(4)
         .select("name price category image brand availableStock");

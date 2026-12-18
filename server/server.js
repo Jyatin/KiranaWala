@@ -14,6 +14,7 @@ const aiRoutes = require("./routes/aiRoutes");
 const couponRoutes = require("./routes/couponRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const deliveryRoutes = require("./routes/deliveryRoutes");
+const adminRoutes = require("./routes/adminRoutes");
 const reviewRoutes = require("./routes/reviewRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const subscriptionRoutes = require("./routes/subscriptionRoutes");
@@ -96,6 +97,8 @@ app.use("/api/store/login", authLimiter);
 app.use("/api/store/register", authLimiter);
 app.use("/api/store-owner/login", authLimiter);
 app.use("/api/store-owner/register", authLimiter);
+app.use("/api/delivery/login", authLimiter);
+app.use("/api/admin/login", authLimiter);
 
 const checkoutLimiter = authRateLimiter({
   max: 60,
@@ -200,6 +203,7 @@ app.use("/api/store-owner", storeRoutes);
 app.use("/api/coupons", couponRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/delivery", deliveryRoutes);
+app.use("/api/admin", adminRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/subscriptions", subscriptionRoutes);

@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, MapPin, Store as StoreIcon } from "lucide-react";
+import { Search, MapPin, Store as StoreIcon, Sparkles } from "lucide-react";
 import Image from "next/image";
 
 interface ShopHeaderProps {
@@ -15,6 +15,7 @@ export function ShopHeader({
   onOpenSearch,
   selectedStore,
   onOpenStoreModal,
+  onOpenAiAssistant,
 }: ShopHeaderProps) {
   return (
     <section className="relative w-full bg-white pt-6 pb-12 sm:pt-8 sm:pb-16 overflow-hidden">
@@ -137,7 +138,7 @@ export function ShopHeader({
           </p>
 
           {/* Large Center Capsule Search Bar */}
-          <div className="pt-2 max-w-xl sm:max-w-2xl mx-auto w-full">
+          <div className="pt-2 max-w-xl sm:max-w-2xl mx-auto w-full space-y-3">
             <div
               onClick={onOpenSearch}
               className="group relative flex h-14 sm:h-16 w-full items-center rounded-full border border-[#E2E2E7] bg-[#F4F4F6] px-5 sm:px-7 text-sm text-[#504F5F] shadow-xs transition-all duration-200 hover:border-[#0B051D] hover:bg-white cursor-pointer"
@@ -152,6 +153,19 @@ export function ShopHeader({
                 </span>
               </div>
             </div>
+
+            {onOpenAiAssistant && (
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={onOpenAiAssistant}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#FAD2DE] hover:bg-[#F8BDCE] border border-[#0B051D]/15 px-5 py-2.5 text-xs font-bold text-[#0B051D] shadow-xs transition-all cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Ask KiranaWala AI · Smart Basket Builder</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

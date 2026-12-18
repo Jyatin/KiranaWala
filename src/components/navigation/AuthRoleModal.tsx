@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
-import { ShoppingBag, Store, X, ArrowRight, UserCheck, ShieldCheck } from "lucide-react";
+import { ShoppingBag, Store, Truck, Shield, X, ArrowRight, UserCheck, ShieldCheck } from "lucide-react";
 
 export type AuthMode = "login" | "register";
 
@@ -63,7 +63,7 @@ export function AuthRoleModal({ isOpen, onClose, mode }: AuthRoleModalProps) {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 16 }}
             transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="relative w-full max-w-xl overflow-hidden rounded-[32px] sm:rounded-[40px] border border-[#E2E2E7] bg-white p-6 sm:p-10 shadow-2xl z-10"
+            className="relative w-full max-w-2xl overflow-hidden rounded-[32px] sm:rounded-[40px] border border-[#E2E2E7] bg-white p-6 sm:p-10 shadow-2xl z-10"
           >
             {/* Close Button */}
             <button
@@ -88,13 +88,13 @@ export function AuthRoleModal({ isOpen, onClose, mode }: AuthRoleModalProps) {
               </h2>
               <p className="text-sm text-[#504F5F] leading-relaxed">
                 {isLogin
-                  ? "Access your personalized neighborhood shopping portal or your verified store merchant desk."
-                  : "Join as a local shopper or onboard your neighborhood kirana store in minutes."}
+                  ? "Access your customer storefront, merchant desk, delivery dispatch portal, or admin console."
+                  : "Join as a local shopper or onboard your store. Delivery partners and admins use existing credentials."}
               </p>
             </div>
 
             {/* Role Options Grid */}
-            <div className="grid grid-cols-1 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {/* Option 1: Customer */}
               <Link
                 href={isLogin ? "/customer/login" : "/customer/register"}
@@ -151,6 +151,62 @@ export function AuthRoleModal({ isOpen, onClose, mode }: AuthRoleModalProps) {
                   <div className="pt-1 flex items-center gap-1.5 text-xs font-semibold text-[#0B051D]">
                     <ShieldCheck className="h-3.5 w-3.5 text-[#046234]" aria-hidden="true" />
                     <span>Verified merchant portal</span>
+                  </div>
+                </div>
+              </Link>
+
+              {/* Option 3: Delivery Partner (Login Only) */}
+              <Link
+                href="/delivery/login"
+                onClick={onClose}
+                className="group relative flex items-start gap-4 rounded-[24px] border border-[#E2E2E7] bg-[#F8F7FA] p-5 transition-all duration-200 hover:border-[#0B051D] hover:bg-white hover:shadow-lg active:scale-[0.99]"
+              >
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#E8E2D9] text-[#0B051D] transition-transform group-hover:scale-105">
+                  <Truck className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div className="flex-1 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-base font-bold text-[#0B051D]">
+                      Delivery Partner Login
+                    </span>
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0B051D] text-white opacity-0 transition-opacity group-hover:opacity-100">
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#504F5F] leading-relaxed">
+                    Claim ready store orders and complete doorstep OTP handoffs.
+                  </p>
+                  <div className="pt-1 flex items-center gap-1.5 text-xs font-semibold text-[#0B051D]">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#046234]" aria-hidden="true" />
+                    <span>Login only · Onboarded partners</span>
+                  </div>
+                </div>
+              </Link>
+
+              {/* Option 4: Admin (Login Only) */}
+              <Link
+                href="/admin/login"
+                onClick={onClose}
+                className="group relative flex items-start gap-4 rounded-[24px] border border-[#E2E2E7] bg-[#F8F7FA] p-5 transition-all duration-200 hover:border-[#0B051D] hover:bg-white hover:shadow-lg active:scale-[0.99]"
+              >
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#0B051D] text-white transition-transform group-hover:scale-105">
+                  <Shield className="h-5 w-5 text-[#FFA8CD]" aria-hidden="true" />
+                </div>
+                <div className="flex-1 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-base font-bold text-[#0B051D]">
+                      Admin Login
+                    </span>
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0B051D] text-white opacity-0 transition-opacity group-hover:opacity-100">
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#504F5F] leading-relaxed">
+                    Platform oversight, role governance, and marketplace metrics.
+                  </p>
+                  <div className="pt-1 flex items-center gap-1.5 text-xs font-semibold text-[#0B051D]">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#046234]" aria-hidden="true" />
+                    <span>Login only · Restricted access</span>
                   </div>
                 </div>
               </Link>
